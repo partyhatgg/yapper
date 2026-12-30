@@ -1,6 +1,6 @@
-import type { CommandGroup } from "@hijuno/botkit"
-import { InteractionContextType, PermissionFlagsBits, SlashCommandBuilder } from "discord.js"
+import type { SubcommandGroup } from "@hijuno/botkit"
+import { SlashCommandSubcommandGroupBuilder } from "discord.js"
 
 export default {
-  data: new SlashCommandBuilder().setName("config").setDescription("Configure Yapper for this server").setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild).setContexts(InteractionContextType.Guild)
-} satisfies CommandGroup
+  data: new SlashCommandSubcommandGroupBuilder().setName("config").setDescription("Configure Yapper for this server")
+} satisfies SubcommandGroup

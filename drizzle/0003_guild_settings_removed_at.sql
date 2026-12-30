@@ -1,0 +1,1 @@
+ALTER TABLE "auto_transcript_voice_messages" ADD COLUMN "removed_at" timestamp;

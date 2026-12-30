@@ -26,7 +26,7 @@ export async function handleMessageCreate(message: Message) {
     db.query.autoTranscriptVoiceMessages.findFirst({
       where: eq(autoTranscriptVoiceMessages.guildId, message.guildId)
     }),
-    originalAuthorId ? db.query.ignoredUsers.findFirst({ where: eq(ignoredUsers.userId, originalAuthorId) }) : Promise.resolve(undefined)
+    originalAuthorId ? db.query.ignoredUsers.findFirst({ where: eq(ignoredUsers.userId, originalAuthorId) }) : undefined
   ])
 
   if (!setting?.enabled) return
@@ -41,7 +41,7 @@ export async function handleMessageCreate(message: Message) {
   }
 
   try {
-    await queueTranscription({
+    const queued = await queueTranscription({
       attachmentUrl,
       originalMessageId,
       guildId: message.guildId,
@@ -50,6 +50,7 @@ export async function handleMessageCreate(message: Message) {
       messageId: reply.id,
       writeToDb: true
     })
+    if (!queued) await reply.edit("This message has already been transcribed or is in progress.")
   } catch (err) {
     logger.error({ err, messageId: message.id }, "failed to queue transcription")
     await reply.edit("Sorry, failed to start transcription.")

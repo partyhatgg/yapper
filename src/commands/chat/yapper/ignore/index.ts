@@ -1,6 +1,6 @@
-import type { CommandGroup } from "@hijuno/botkit"
-import { SlashCommandBuilder } from "discord.js"
+import type { SubcommandGroup } from "@hijuno/botkit"
+import { SlashCommandSubcommandGroupBuilder } from "discord.js"
 
 export default {
-  data: new SlashCommandBuilder().setName("ignore").setDescription("Configure how Yapper processes your voice messages")
-} satisfies CommandGroup
+  data: new SlashCommandSubcommandGroupBuilder().setName("ignore").setDescription("Configure how Yapper processes your voice messages")
+} satisfies SubcommandGroup

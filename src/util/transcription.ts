@@ -1,13 +1,12 @@
-import { env } from "node:process"
-import { Routes } from "discord.js"
-import { eq } from "drizzle-orm"
-import { client } from "@/client"
+import { randomUUID } from "node:crypto"
+import { and, eq, isNull } from "drizzle-orm"
 import { db } from "@/db/index"
 import { type Job, jobs, transcriptions } from "@/db/schema"
+import { backend } from "@/util/backend"
+import { postTranscriptionFailure, processJobResult } from "@/util/jobProcessor"
 import { logger } from "@/util/logger"
-import { submitRunpodJob } from "@/util/runpod"
 
-export interface QueueTranscriptionOptions {
+interface QueueTranscriptionOptions {
   attachmentUrl: string
   originalMessageId: string
   guildId: string | null
@@ -17,49 +16,54 @@ export interface QueueTranscriptionOptions {
   writeToDb: boolean
 }
 
-export async function queueTranscription(opts: QueueTranscriptionOptions): Promise<{ cached: true; threadId: string | null } | { cached: false }> {
+/** Returns false when the message is already transcribed or in progress, so nothing was queued. */
+export async function queueTranscription(opts: QueueTranscriptionOptions): Promise<boolean> {
   const { attachmentUrl, originalMessageId, guildId, channelId, interactionToken, messageId, writeToDb } = opts
 
   if (writeToDb) {
     const existing = await db.query.transcriptions.findFirst({
       where: eq(transcriptions.messageId, originalMessageId)
     })
-    if (existing) {
-      return { cached: true, threadId: existing.threadId ?? null }
-    }
+    if (existing) return false
 
     const inProgress = await db.query.jobs.findFirst({
-      where: eq(jobs.originalMessageId, originalMessageId)
+      where: and(eq(jobs.originalMessageId, originalMessageId), isNull(jobs.failedAt))
     })
     if (inProgress) {
       logger.warn({ originalMessageId, jobId: inProgress.id }, "job already in progress, skipping submission")
-      return { cached: false }
+      return false
     }
   }
 
-  const job = await submitRunpodJob(attachmentUrl)
-
-  await db.insert(jobs).values({
-    id: job.id,
-    model: "turbo",
+  const job: Job = {
+    id: randomUUID(),
+    model: backend.model,
     attachmentUrl,
     interactionToken,
     channelId,
     messageId,
     originalMessageId,
     guildId,
-    writeToDb
-  })
+    writeToDb,
+    createdAt: new Date(),
+    failedAt: null
+  }
+
+  if ("transcribe" in backend) {
+    const pending = backend.transcribe(attachmentUrl)
+    await db.insert(jobs).values(job)
+    pending.then((result) => processJobResult(job, result)).catch((err) => logger.error({ err, jobId: job.id }, "failed to process job result"))
+  } else {
+    try {
+      job.id = await backend.submit(attachmentUrl)
+    } catch (err) {
+      logger.error({ err, originalMessageId }, "failed to submit transcription job")
+      await postTranscriptionFailure(job, "submit failed")
+      return true
+    }
+    await db.insert(jobs).values(job)
+  }
 
   logger.info({ jobId: job.id, originalMessageId }, "queued transcription job")
-  return { cached: false }
-}
-
-export async function editReply(job: Job, body: Record<string, unknown>) {
-  if (job.interactionToken) {
-    // auth: false — a 401 here would make @discordjs/rest null the bot token globally.
-    await client.rest.patch(Routes.webhookMessage(env.CLIENT_ID, job.interactionToken), { body, auth: false })
-  } else {
-    await client.rest.patch(Routes.channelMessage(job.channelId, job.messageId), { body })
-  }
+  return true
 }

@@ -4,7 +4,7 @@ import { logger } from "@/util/logger"
 
 export const client = new FrameworkClient({
   clientOptions: {
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages]
   },
   logger
 })

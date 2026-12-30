@@ -1,13 +1,13 @@
 import { serve } from "@hono/node-server"
-import { eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { Hono } from "hono"
 import { db } from "@/db/index"
 import { jobs } from "@/db/schema"
 import { processJobResult } from "@/util/jobProcessor"
 import { logger } from "@/util/logger"
-import type { RunpodJobStatus } from "@/util/runpod"
+import { parseRunpodStatus, type RunpodJobStatus } from "@/util/runpod"
 
-export function createServer(): Hono {
+export function startServer(port: number) {
   const app = new Hono()
 
   app.post("/webhook/runpod", async (c) => {
@@ -20,20 +20,17 @@ export function createServer(): Hono {
 
     logger.info({ jobId: body.id, status: body.status }, "received RunPod webhook")
 
-    const job = await db.query.jobs.findFirst({ where: eq(jobs.id, body.id) })
+    const job = await db.query.jobs.findFirst({ where: and(eq(jobs.id, body.id), isNull(jobs.failedAt)) })
     if (!job) {
       logger.warn({ jobId: body.id }, "job not found, may have already been processed by poller")
       return c.json({ error: "job not found" }, 404)
     }
 
-    await processJobResult(job, body)
+    const result = parseRunpodStatus(body)
+    if (result) await processJobResult(job, result)
     return c.json({ ok: true })
   })
 
-  return app
-}
-
-export function startServer(app: Hono, port: number) {
   serve({ fetch: app.fetch, port }, (info) => {
     logger.info(`Hono server listening on ${info.address}:${info.port}`)
   })

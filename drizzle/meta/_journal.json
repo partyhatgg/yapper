@@ -15,6 +15,20 @@
       "when": 1773531571804,
       "tag": "0001_married_bulldozer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798443005330,
+      "tag": "0002_failed_jobs_and_repair",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798453840749,
+      "tag": "0003_guild_settings_removed_at",
+      "breakpoints": true
     }
   ]
 }

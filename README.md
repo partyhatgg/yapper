@@ -1,6 +1,6 @@
 # Yapper
 
-A Discord bot that transcribes voice messages using Faster Whisper (LARGEV3 turbo) via Runpod.
+A Discord bot that transcribes voice messages using Whisper large-v3-turbo, via Runpod or OpenRouter.
 
 ## Features
 
@@ -33,10 +33,10 @@ A Discord bot that transcribes voice messages using Faster Whisper (LARGEV3 turb
 
 ### Prerequisites
 
-- Node.js 20+
+- [mise](https://mise.jdx.dev) (installs the Node.js and pnpm versions pinned in `mise.toml`)
 - PostgreSQL database
 - Discord bot token + application
-- Runpod account with a Faster Whisper async endpoint
+- One of: a Runpod account with a Faster Whisper async endpoint, or an OpenRouter API key
 
 ### Environment Variables
 
@@ -49,7 +49,14 @@ CLIENT_ID=                    # Discord application ID
 DATABASE_URL=                 # PostgreSQL connection string
 PORT=3000                     # Hono server port
 
-# Runpod
+# Transcription
+TRANSCRIPTION_BACKEND=runpod  # runpod or openrouter
+
+# OpenRouter backend
+OPENROUTER_API_KEY=           # OpenRouter API key
+OPENROUTER_MODEL=             # Optional, defaults to openai/whisper-large-v3-turbo
+
+# Runpod backend
 RUNPOD_ENDPOINT_ID=           # Async endpoint ID (LARGEV3/turbo)
 RUNPOD_API_KEY=               # Runpod API key
 CALLBACK_URL=                 # Publicly reachable base URL of this server (used for Runpod webhooks)
@@ -62,6 +69,7 @@ GUILD_LOG_WEBHOOK_URL=        # Discord webhook for guild join/leave logs
 ### Installation
 
 ```bash
+mise install
 pnpm install
 pnpm migrate
 pnpm run dev
@@ -94,7 +102,7 @@ pnpm migrate
 
 ### Local Webhook Tunnel
 
-Runpod needs a publicly reachable URL to POST transcription results back to. Use a tunnel for local development:
+Only needed for the Runpod backend. Runpod needs a publicly reachable URL to POST transcription results back to. Use a tunnel for local development:
 
 https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-local-tunnel
 

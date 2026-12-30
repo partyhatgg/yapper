@@ -67,7 +67,7 @@ export async function resolveMessageSource(message: Message, client: Client): Pr
     try {
       const refChannel = await client.channels.fetch(channelId)
       if (refChannel?.isTextBased()) {
-        const originalMessage = await refChannel.messages.fetch(messageId)
+        const originalMessage = await refChannel.messages.fetch(originalMessageId)
         originalAuthorId = originalMessage.author.id
       }
     } catch (err) {

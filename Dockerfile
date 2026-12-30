@@ -1,4 +1,4 @@
-FROM node:24
+FROM node:26
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"

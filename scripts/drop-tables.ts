@@ -1,11 +1,8 @@
-import { env, loadEnvFile } from "node:process"
+import "@/env"
+import { env } from "node:process"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 import { migrate } from "drizzle-orm/node-postgres/migrator"
-
-try {
-  loadEnvFile(env.NODE_ENV === "production" ? ".env.prod" : ".env")
-} catch {}
 
 const db = drizzle(env.DATABASE_URL!)
 

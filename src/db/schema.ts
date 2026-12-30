@@ -12,7 +12,8 @@ export const jobs = pgTable("jobs", {
   originalMessageId: text("original_message_id").notNull(),
   guildId: text("guild_id"),
   writeToDb: boolean("write_to_db").notNull().default(true),
-  createdAt: timestamp("created_at").notNull().defaultNow()
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  failedAt: timestamp("failed_at")
 })
 
 export const transcriptions = pgTable("transcriptions", {
@@ -25,7 +26,8 @@ export const transcriptions = pgTable("transcriptions", {
 export const autoTranscriptVoiceMessages = pgTable("auto_transcript_voice_messages", {
   guildId: text("guild_id").primaryKey(),
   enabled: boolean("enabled").notNull().default(true),
-  createdAt: timestamp("created_at").notNull().defaultNow()
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  removedAt: timestamp("removed_at")
 })
 
 export const ignoredUsers = pgTable("ignored_users", {

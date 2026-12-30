@@ -1,16 +1,11 @@
 import type { MessageContextMenuCommandInteraction } from "discord.js"
-import { MessageFlags } from "discord.js"
-import { eq } from "drizzle-orm"
+import { MessageFlags, messageLink } from "discord.js"
+import { and, eq, isNull } from "drizzle-orm"
 import { db } from "@/db/index"
 import { ignoredUsers, jobs, transcriptions } from "@/db/schema"
 import { logger } from "@/util/logger"
 import { resolveMessageSource } from "@/util/resolveMessageSource"
 import { queueTranscription } from "@/util/transcription"
-
-function messageUrl(guildId: string | null, channelId: string, messageId: string): string {
-  const guildPart = guildId ?? "@me"
-  return `https://discord.com/channels/${guildPart}/${channelId}/${messageId}`
-}
 
 export async function handleTranscribeCommand(interaction: MessageContextMenuCommandInteraction, ephemeral: boolean) {
   await interaction.deferReply({ ...(ephemeral && { flags: MessageFlags.Ephemeral }) })
@@ -35,7 +30,10 @@ export async function handleTranscribeCommand(interaction: MessageContextMenuCom
   }
 
   if (!ephemeral) {
-    const [existing, inProgress] = await Promise.all([db.query.transcriptions.findFirst({ where: eq(transcriptions.messageId, originalMessageId) }), db.query.jobs.findFirst({ where: eq(jobs.originalMessageId, originalMessageId) })])
+    const [existing, inProgress] = await Promise.all([
+      db.query.transcriptions.findFirst({ where: eq(transcriptions.messageId, originalMessageId) }),
+      db.query.jobs.findFirst({ where: and(eq(jobs.originalMessageId, originalMessageId), isNull(jobs.failedAt)) })
+    ])
 
     if (inProgress) {
       logger.info({ originalMessageId, jobId: inProgress.id }, "transcription already in progress")
@@ -44,7 +42,8 @@ export async function handleTranscribeCommand(interaction: MessageContextMenuCom
     }
 
     if (existing) {
-      const url = existing.threadId ? messageUrl(interaction.guildId, existing.threadId, existing.threadId) : messageUrl(interaction.guildId, interaction.channelId, existing.replyMessageId ?? originalMessageId)
+      const guildId = interaction.guildId ?? "@me"
+      const url = existing.threadId ? messageLink(existing.threadId, existing.threadId, guildId) : messageLink(interaction.channelId, existing.replyMessageId ?? originalMessageId, guildId)
       await interaction.editReply(`This message has already been transcribed: ${url}`)
       return
     }
@@ -53,7 +52,7 @@ export async function handleTranscribeCommand(interaction: MessageContextMenuCom
   const deferred = await interaction.fetchReply()
 
   try {
-    await queueTranscription({
+    const queued = await queueTranscription({
       attachmentUrl,
       originalMessageId,
       guildId: interaction.guildId,
@@ -62,6 +61,7 @@ export async function handleTranscribeCommand(interaction: MessageContextMenuCom
       messageId: deferred.id,
       writeToDb: !ephemeral
     })
+    if (!queued) await interaction.editReply("This message has already been transcribed or is in progress.")
   } catch (err) {
     logger.error({ err, originalMessageId }, "failed to queue transcription")
     await interaction.editReply("Sorry, failed to start transcription.")
